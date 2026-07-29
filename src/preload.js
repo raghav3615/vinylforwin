@@ -27,5 +27,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Save settings
   saveSettings: (settings) => ipcRenderer.send('saveSettings', settings),
   // Open URL in default browser
-  openExternal: (url) => ipcRenderer.send('openExternal', url)
+  openExternal: (url) => ipcRenderer.send('openExternal', url),
+  // Move the main window
+  moveWindow: (x, y) => ipcRenderer.send('moveWindow', x, y)
 });

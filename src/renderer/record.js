@@ -6,6 +6,7 @@
  * - Circular album artwork center label
  * - Light reflection arc across the surface
  * - Smooth spin animation with ease-in/out
+ * - Dynamic scaling for different display sizes
  */
 
 (function () {
@@ -18,17 +19,28 @@
       this.spinSpeed = 0;
       /** Target speed: ~2° per frame at 60fps ≈ 33⅓ RPM feel */
       this.targetSpinSpeed = 2.0 * (Math.PI / 180);
+      this.baseRadius = 140;
       this.radius = 140;
+      this.scale = 1.0;
       this.artwork = null;
       /** Pre-computed groove opacities for deterministic rendering (no flicker) */
       this.grooveOpacities = [];
       this._initGrooves();
     }
 
+    /** Set the scale factor and recompute grooves */
+    setScale(s) {
+      this.scale = s;
+      this.radius = Math.round(this.baseRadius * s);
+      this._initGrooves();
+    }
+
     /** Pre-compute groove ring opacities so they don't flicker */
     _initGrooves() {
+      this.grooveOpacities = [];
       const innerLimit = this.radius * 0.35; // leave space for label
-      for (let r = this.radius - 2; r > innerLimit; r -= 2.5) {
+      const step = Math.max(2, 2.5 * this.scale);
+      for (let r = this.radius - 2; r > innerLimit; r -= step) {
         // Deterministic subtle variation using golden ratio
         const t = r / this.radius;
         const op = 0.015 + Math.abs(Math.sin(r * 1.618)) * 0.025;
@@ -56,14 +68,15 @@
     }
 
     draw(ctx, x, y) {
+      const s = this.scale;
       ctx.save();
       ctx.translate(x, y);
 
       // ── Drop shadow ──
       ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-      ctx.shadowBlur = 20;
-      ctx.shadowOffsetX = 4;
-      ctx.shadowOffsetY = 8;
+      ctx.shadowBlur = 20 * s;
+      ctx.shadowOffsetX = 4 * s;
+      ctx.shadowOffsetY = 8 * s;
 
       // ── Outer disc (base) ──
       ctx.beginPath();
@@ -153,14 +166,14 @@
 
       // ── Spindle hole ──
       ctx.beginPath();
-      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 4.5 * s, 0, Math.PI * 2);
       ctx.fillStyle = '#080808';
       ctx.fill();
 
       // Spindle metallic highlight
       ctx.beginPath();
-      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-      const spindleGrad = ctx.createRadialGradient(-0.5, -0.5, 0, 0, 0, 2.5);
+      ctx.arc(0, 0, 2.5 * s, 0, Math.PI * 2);
+      const spindleGrad = ctx.createRadialGradient(-0.5 * s, -0.5 * s, 0, 0, 0, 2.5 * s);
       spindleGrad.addColorStop(0, '#aaa');
       spindleGrad.addColorStop(1, '#555');
       ctx.fillStyle = spindleGrad;

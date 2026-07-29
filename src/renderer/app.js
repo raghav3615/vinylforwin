@@ -3,6 +3,8 @@
  * 
  * Initializes all visual modules (Turntable, TrackInfo, ArtworkManager),
  * connects IPC channels for track data, and runs the 60fps render loop.
+ * 
+ * Handles dynamic canvas sizing based on window dimensions (50% of display).
  */
 
 (function () {
@@ -23,16 +25,50 @@
     init() {
       console.log('[Vinyl] Initializing renderer...');
 
-      // ── Initialize modules ──
       this.artworkManager = new window.Vinyl.ArtworkManager();
 
       const trackInfoEl = document.getElementById('track-info');
       this.trackInfo = new window.Vinyl.TrackInfo(trackInfoEl);
 
-      const canvas = document.getElementById('main-canvas');
-      this.turntable = new window.Vinyl.Turntable(canvas, this.artworkManager);
+      this.canvas = document.getElementById('main-canvas');
+      this.turntable = new window.Vinyl.Turntable(this.canvas, this.artworkManager);
+
+      // Set initial dimensions from the window size
+      this._updateDimensions();
 
       this.lastFrameTime = performance.now();
+
+      // Custom Drag Logic (Drag from anywhere on the vinyl or track panel)
+      let isDragging = false;
+      let offset = { x: 0, y: 0 };
+      
+      const startDrag = (e) => {
+        isDragging = true;
+        offset.x = e.clientX;
+        offset.y = e.clientY;
+        document.body.style.cursor = 'grabbing';
+      };
+
+      this.canvas.addEventListener('mousedown', startDrag);
+      if (trackInfoEl) {
+        trackInfoEl.style.pointerEvents = 'auto';
+        trackInfoEl.addEventListener('mousedown', startDrag);
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (isDragging && window.electronAPI && window.electronAPI.moveWindow) {
+          const newX = e.screenX - offset.x;
+          const newY = e.screenY - offset.y;
+          window.electronAPI.moveWindow(newX, newY);
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (isDragging) {
+          isDragging = false;
+          document.body.style.cursor = '';
+        }
+      });
 
       // ── Connect IPC ──
       if (window.electronAPI) {
@@ -79,8 +115,16 @@
 
       // ── Handle window resize ──
       window.addEventListener('resize', () => {
-        this.turntable.resize();
+        this._updateDimensions();
       });
+    },
+
+    /** Update turntable dimensions from window size */
+    _updateDimensions() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      console.log('[Vinyl] Window dimensions:', w, 'x', h);
+      this.turntable.setDimensions(w, h);
     },
 
     _handleTrackUpdate(track) {
@@ -133,13 +177,14 @@
         }
       }
 
-      // Apply scale
-      if (settings.scale !== undefined) {
-        const canvas = document.getElementById('main-canvas');
-        if (canvas) {
-          const scale = settings.scale / 100;
-          canvas.style.transform = `scale(${scale})`;
-          canvas.style.transformOrigin = 'bottom right';
+      // Note: Scale is now handled by the window size itself (50% of display).
+      // The settings.scale is still applied as an additional multiplier if needed.
+      if (settings.scale !== undefined && settings.scale !== 100) {
+        const scaleFactor = settings.scale / 100;
+        const container = document.querySelector('.turntable-container');
+        if (container) {
+          container.style.transform = `scale(${scaleFactor})`;
+          container.style.transformOrigin = 'center center';
         }
       }
 
@@ -155,59 +200,6 @@
       // Apply setupID
       if (settings.setupID) {
         this.turntable.setSetupID(settings.setupID);
-      }
-    },
-
-    _applyPosition(position) {
-      const canvas = document.getElementById('main-canvas');
-      const trackPanel = document.getElementById('track-info');
-      if (!canvas) return;
-
-      // Reset
-      canvas.style.top = '';
-      canvas.style.bottom = '';
-      canvas.style.left = '';
-      canvas.style.right = '';
-
-      switch (position) {
-        case 'bottom-right':
-          canvas.style.bottom = '40px';
-          canvas.style.right = '40px';
-          if (trackPanel) {
-            trackPanel.style.bottom = '40px';
-            trackPanel.style.left = '40px';
-            trackPanel.style.right = '';
-            trackPanel.style.top = '';
-          }
-          break;
-        case 'bottom-left':
-          canvas.style.bottom = '40px';
-          canvas.style.left = '40px';
-          if (trackPanel) {
-            trackPanel.style.bottom = '40px';
-            trackPanel.style.right = '40px';
-            trackPanel.style.left = '';
-            trackPanel.style.top = '';
-          }
-          break;
-        case 'bottom-center':
-          canvas.style.bottom = '40px';
-          canvas.style.left = '50%';
-          canvas.style.transform = 'translateX(-50%)';
-          break;
-        case 'center':
-          canvas.style.top = '50%';
-          canvas.style.left = '50%';
-          canvas.style.transform = 'translate(-50%, -50%)';
-          break;
-        case 'top-right':
-          canvas.style.top = '40px';
-          canvas.style.right = '40px';
-          break;
-        case 'top-left':
-          canvas.style.top = '40px';
-          canvas.style.left = '40px';
-          break;
       }
     },
 

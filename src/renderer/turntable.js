@@ -5,9 +5,12 @@
  * - Warm wood plinth/base with rounded corners and depth shadow
  * - Metallic platter with concentric ridges
  * - Spinning vinyl record (Record module)
- * - Articulating tonearm (ToneArm module)
- * - Album sleeve leaning against the turntable
+ * - Articulating tonearm (ToneArm module) — positioned ON the disc
+ * - Album sleeve leaning against the turntable (large, left side)
  * - Power indicator LED
+ * 
+ * Layout: Album cover + Vinyl disc both on the LEFT side,
+ * tonearm needle ON the disc during playback.
  * 
  * Handles DPI scaling for crisp HiDPI rendering.
  */
@@ -22,9 +25,12 @@
       this.ctx = canvas.getContext('2d', { alpha: true });
       this.artworkManager = artworkManager;
 
-      // Scene dimensions (logical pixels)
-      this.width = 650;
-      this.height = 420;
+      // Scene dimensions — will be set dynamically from window size
+      this.width = 960;
+      this.height = 540;
+
+      // Scale factor relative to base design (650x420)
+      this.scale = 1.0;
 
       // Sub-modules
       this.record = new window.Vinyl.Record();
@@ -43,6 +49,18 @@
 
     setSetupID(id) {
       this.setupID = id;
+    }
+
+    /** Set scene dimensions from window/screen size */
+    setDimensions(w, h) {
+      this.width = w;
+      this.height = h;
+      // Scale relative to base design height of 420px
+      this.scale = Math.min(w / 650, h / 420);
+      // Update record radius based on scale
+      this.record.setScale(this.scale);
+      this.tonearm.setScale(this.scale);
+      this.resize();
     }
 
     /** Handle DPI-aware canvas sizing */
@@ -88,22 +106,70 @@
     }
 
     _renderClassicDeck(ctx, dt) {
-      if (this.showSleeve) {
-        this._drawAlbumSleeve(ctx);
-      }
-      this._drawPlinth(ctx);
-      this._drawPlatter(ctx);
+      const s = this.scale;
+      const W = this.width;
+      const H = this.height;
 
-      const recordX = 235;
-      const recordY = 210;
+      // ─── LAYOUT CALCULATIONS ───
+      // Everything is on the left side of the scene.
+      // Album sleeve: large, on the far left, leaning
+      // Plinth + Vinyl: to the right of the sleeve
+      // Tonearm: pivot positioned so needle lands ON the disc
+
+      // Album sleeve dimensions — ~35% of canvas height
+      const sleeveSize = Math.round(H * 0.38);
+
+      // Plinth dimensions — scaled proportionally
+      const plinthW = Math.round(420 * s);
+      const plinthH = Math.round(310 * s);
+
+      // Sleeve sits on the left edge
+      const sleeveX = Math.round(20 * s);
+      const sleeveY = Math.round(H * 0.5 - sleeveSize * 0.45);
+
+      // Plinth sits just right of the sleeve
+      const plinthX = sleeveX + sleeveSize - Math.round(30 * s);
+      const plinthY = Math.round(H * 0.5 - plinthH * 0.45);
+
+      // Record center — centered within the plinth, slightly left-of-center
+      const recordX = plinthX + Math.round(plinthW * 0.42);
+      const recordY = plinthY + Math.round(plinthH * 0.52);
+
+      // Platter radius
+      const platterRadius = Math.round(130 * s);
+
+      // Tonearm pivot — positioned so the needle reaches the disc
+      // Pivot is top-right of the plinth area, but close enough that
+      // the arm tip reaches the vinyl grooves
+      const pivotX = recordX + Math.round(160 * s);
+      const pivotY = plinthY + Math.round(40 * s);
+
+      // LED position
+      const ledX = plinthX + Math.round(30 * s);
+      const ledY = plinthY + plinthH - Math.round(18 * s);
+
+      // ─── DRAW ORDER ───
+
+      // 1. Album sleeve (behind plinth)
+      if (this.showSleeve) {
+        this._drawAlbumSleeve(ctx, sleeveX, sleeveY, sleeveSize, s);
+      }
+
+      // 2. Plinth base
+      this._drawPlinth(ctx, plinthX, plinthY, plinthW, plinthH, s);
+
+      // 3. Platter
+      this._drawPlatter(ctx, recordX, recordY, platterRadius, s);
+
+      // 4. Spinning vinyl record
       this.record.update(dt, this.isPlaying);
       this.record.draw(ctx, recordX, recordY);
 
-      const pivotX = 490;
-      const pivotY = 80;
+      // 5. Tonearm (needle on disc)
       this.tonearm.draw(ctx, pivotX, pivotY, this.progress, this.isPlaying);
 
-      this._drawPowerLED(ctx);
+      // 6. Power LED
+      this._drawPowerLED(ctx, ledX, ledY, s);
     }
 
     _renderFloatingVinyl(ctx, dt) {
@@ -130,10 +196,10 @@
     }
 
     _renderAlbumCanvas(ctx, dt) {
-      // Just a simple rendering showing the artwork largely, and small record spinning
-      const cx = this.width / 2 - 80;
+      const s = this.scale;
+      const cx = this.width / 2 - 80 * s;
       const cy = this.height / 2;
-      const size = 300;
+      const size = 300 * s;
 
       ctx.save();
       
@@ -153,7 +219,7 @@
       ctx.shadowColor = 'transparent';
 
       // Small spinning vinyl peeking out from the right
-      const rx = cx + 80;
+      const rx = cx + 80 * s;
       this.record.update(dt, this.isPlaying);
       this.record.draw(ctx, rx, cy);
 
@@ -169,20 +235,16 @@
     }
 
     /** Draw the wooden turntable base */
-    _drawPlinth(ctx) {
-      const x = 60;
-      const y = 30;
-      const w = 510;
-      const h = 370;
-      const r = 14;
+    _drawPlinth(ctx, x, y, w, h, s) {
+      const r = Math.round(14 * s);
 
       ctx.save();
 
       // ── Deep shadow ──
       ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 35;
-      ctx.shadowOffsetX = 5;
-      ctx.shadowOffsetY = 15;
+      ctx.shadowBlur = 35 * s;
+      ctx.shadowOffsetX = 5 * s;
+      ctx.shadowOffsetY = 15 * s;
 
       // ── Rounded rectangle path ──
       ctx.beginPath();
@@ -217,13 +279,13 @@
       ctx.save();
       ctx.clip(); // Clip to plinth shape
       ctx.globalAlpha = 0.03;
-      for (let gy = y; gy < y + h; gy += 6) {
-        const offset = Math.sin(gy * 0.3) * 8;
+      for (let gy = y; gy < y + h; gy += 6 * s) {
+        const offset = Math.sin(gy * 0.3) * 8 * s;
         ctx.beginPath();
         ctx.moveTo(x + offset, gy);
         ctx.bezierCurveTo(
-          x + w * 0.3 + offset, gy + 1.5,
-          x + w * 0.7 - offset, gy - 1.5,
+          x + w * 0.3 + offset, gy + 1.5 * s,
+          x + w * 0.7 - offset, gy - 1.5 * s,
           x + w + offset, gy
         );
         ctx.strokeStyle = '#000';
@@ -233,8 +295,10 @@
       ctx.restore();
 
       // ── Recessed platter area ──
+      const platterCx = x + Math.round(w * 0.42);
+      const platterCy = y + Math.round(h * 0.52);
       ctx.beginPath();
-      ctx.arc(235, 210, 155, 0, Math.PI * 2);
+      ctx.arc(platterCx, platterCy, 132 * s, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
       ctx.fill();
 
@@ -242,22 +306,18 @@
     }
 
     /** Draw the metallic platter */
-    _drawPlatter(ctx) {
-      const cx = 235;
-      const cy = 210;
-      const radius = 152;
-
+    _drawPlatter(ctx, cx, cy, radius, s) {
       ctx.save();
 
       // ── Platter shadow ──
       ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 3;
+      ctx.shadowBlur = 8 * s;
+      ctx.shadowOffsetY = 3 * s;
 
       // ── Main platter disc ──
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      const platGrad = ctx.createRadialGradient(cx - 30, cy - 30, 10, cx, cy, radius);
+      const platGrad = ctx.createRadialGradient(cx - 30 * s, cy - 30 * s, 10 * s, cx, cy, radius);
       platGrad.addColorStop(0, '#8a8a8a');
       platGrad.addColorStop(0.3, '#777');
       platGrad.addColorStop(0.7, '#666');
@@ -268,10 +328,10 @@
       // ── Concentric ridges ──
       ctx.shadowColor = 'transparent';
       ctx.lineWidth = 0.5;
-      for (let r = radius - 3; r > 5; r -= 5) {
+      for (let r = radius - 3; r > 5; r -= 5 * s) {
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = r % 10 === 0
+        ctx.strokeStyle = r % (10 * s) < 5
           ? 'rgba(255, 255, 255, 0.04)'
           : 'rgba(255, 255, 255, 0.02)';
         ctx.stroke();
@@ -287,27 +347,25 @@
       ctx.restore();
     }
 
-    /** Draw the album sleeve leaning against the turntable */
-    _drawAlbumSleeve(ctx) {
+    /** Draw the album sleeve leaning against the turntable — large, on the left */
+    _drawAlbumSleeve(ctx, sleeveX, sleeveY, sleeveSize, s) {
       const artwork = this.artworkManager.getCurrent();
-      const sleeveX = 8;
-      const sleeveY = 80;
-      const sleeveW = 110;
-      const sleeveH = 110;
-      const r = 4;
+      const sleeveW = sleeveSize;
+      const sleeveH = sleeveSize;
+      const r = Math.round(6 * s);
 
       ctx.save();
 
       // Slight rotation for leaning effect
       ctx.translate(sleeveX + sleeveW / 2, sleeveY + sleeveH / 2);
-      ctx.rotate(-5 * Math.PI / 180);
+      ctx.rotate(-7 * Math.PI / 180);
       ctx.translate(-sleeveW / 2, -sleeveH / 2);
 
       // ── Shadow ──
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-      ctx.shadowBlur = 15;
-      ctx.shadowOffsetX = 3;
-      ctx.shadowOffsetY = 8;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 25 * s;
+      ctx.shadowOffsetX = 5 * s;
+      ctx.shadowOffsetY = 12 * s;
 
       // ── Sleeve background ──
       ctx.beginPath();
@@ -352,25 +410,34 @@
 
       // ── Sleeve border ──
       ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // ── Subtle inner highlight for premium feel ──
+      ctx.globalAlpha = 0.04;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      const inset = 4 * s;
+      ctx.beginPath();
+      ctx.moveTo(r + inset, inset);
+      ctx.lineTo(sleeveW - r - inset, inset);
+      ctx.stroke();
+      ctx.globalAlpha = 1.0;
 
       ctx.restore();
     }
 
     /** Draw a small power LED indicator */
-    _drawPowerLED(ctx) {
-      const x = 90;
-      const y = 365;
-      const ledRadius = 3;
+    _drawPowerLED(ctx, x, y, s) {
+      const ledRadius = 3 * s;
 
       ctx.save();
 
       // LED glow
       if (this.isPlaying) {
         ctx.beginPath();
-        ctx.arc(x, y, ledRadius + 4, 0, Math.PI * 2);
+        ctx.arc(x, y, ledRadius + 4 * s, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(54, 212, 124, 0.15)';
         ctx.fill();
       }
@@ -383,7 +450,7 @@
 
       // LED highlight
       ctx.beginPath();
-      ctx.arc(x - 0.5, y - 0.5, 1.2, 0, Math.PI * 2);
+      ctx.arc(x - 0.5 * s, y - 0.5 * s, 1.2 * s, 0, Math.PI * 2);
       ctx.fillStyle = this.isPlaying
         ? 'rgba(255, 255, 255, 0.4)'
         : 'rgba(255, 255, 255, 0.1)';

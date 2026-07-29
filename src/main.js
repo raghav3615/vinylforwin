@@ -28,7 +28,7 @@ const defaultSettings = {
   opacity: 100,
   showTrackInfo: true,
   showAlbumSleeve: true,
-  clickThrough: true,
+  clickThrough: false,
   launchAtStartup: false,
   pollInterval: 2000,
   setupID: 'classicDeck',
@@ -124,29 +124,32 @@ function createVinylIcon() {
 // ── Wallpaper Window ──
 function createMainWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
-  const winSize = 600;
+  const { width: screenW, height: screenH } = primaryDisplay.size;
+
+  // Make the vinyl player exactly 50% of the full display
+  const winWidth = Math.round(screenW * 0.50);
+  const winHeight = Math.round(screenH * 0.50);
 
   let winX = settings.bounds?.x;
   let winY = settings.bounds?.y;
 
   if (winX === undefined || winY === undefined) {
-    const { workArea } = primaryDisplay;
-    winX = workArea.x + workArea.width - winSize - 40;
-    winY = workArea.y + workArea.height - winSize - 40;
+    winX = Math.round(screenW - winWidth - 20);
+    winY = Math.round(screenH - winHeight - 60);
   }
 
   mainWindow = new BrowserWindow({
     x: winX,
     y: winY,
-    width: winSize,
-    height: winSize,
+    width: winWidth,
+    height: winHeight,
     transparent: true,
     frame: false,
     hasShadow: false,
     skipTaskbar: true,
     resizable: false,
     movable: true,
-    focusable: false,
+    focusable: true,
     alwaysOnTop: false,
     show: false,
     webPreferences: {
@@ -161,9 +164,6 @@ function createMainWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.showInactive();
-    if (isClickThrough) {
-      mainWindow.setIgnoreMouseEvents(true, { forward: true });
-    }
     sendSettingsToRenderer();
   });
 
@@ -227,9 +227,6 @@ function toggleVisibility() {
 function toggleClickThrough() {
   isClickThrough = !isClickThrough;
   settings.clickThrough = isClickThrough;
-  if (mainWindow) {
-    mainWindow.setIgnoreMouseEvents(isClickThrough, { forward: true });
-  }
   saveSettings();
   rebuildTrayMenu();
 }
@@ -280,9 +277,6 @@ function setupIPC() {
 
     if ('clickThrough' in newSettings) {
       isClickThrough = settings.clickThrough;
-      if (mainWindow) {
-        mainWindow.setIgnoreMouseEvents(isClickThrough, { forward: true });
-      }
       rebuildTrayMenu();
     }
 
@@ -301,6 +295,12 @@ function setupIPC() {
     if ('pollInterval' in newSettings && detector) {
       detector.stop();
       detector.start(settings.pollInterval);
+    }
+  });
+
+  ipcMain.on('moveWindow', (_event, x, y) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setPosition(x, y);
     }
   });
 
