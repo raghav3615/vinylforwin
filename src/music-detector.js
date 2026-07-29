@@ -6,15 +6,14 @@
  * - Apple Music (AppleMusic.exe)
  * - iTunes (iTunes.exe)
  * 
- * Queries active window titles via PowerShell without requiring developer keys,
- * OAuth logins, or external accounts.
- * 
- * Fetches 600x600 album artwork via the public iTunes / Apple Music Search API.
+ * Uses 'windows-media-sessions' to tap directly into the Windows 11 
+ * System Media Transport Controls (SMTC), which reliably detects modern Apple Music 
+ * and Spotify apps without relying on window titles.
  */
 
-const { execSync } = require('child_process');
 const { EventEmitter } = require('events');
 const https = require('https');
+const { onSessionsChanged } = require('windows-media-sessions');
 
 class MusicDetector extends EventEmitter {
   constructor() {
@@ -25,17 +24,23 @@ class MusicDetector extends EventEmitter {
     this.currentArtworkUrl = null;
     this.isPlaying = false;
     this.elapsedTime = 0;
-    this._pollTimer = null;
+    
+    this._unsubscribe = null;
     this._tickTimer = null;
   }
 
   /**
-   * Start polling music applications at specified interval (ms)
+   * Start tracking media sessions
    */
   start(pollIntervalMs = 2000) {
-    this.stop(); // Clear any existing timers
-    this._poll(); // Initial poll
-    this._pollTimer = setInterval(() => this._poll(), pollIntervalMs);
+    this.stop(); // Clear any existing subscriptions
+
+    // Stream live SMTC updates from Windows
+    this._unsubscribe = onSessionsChanged((sessions) => {
+      this._handleSessions(sessions);
+    });
+
+    // We still maintain our own tick timer to easily broadcast progress every second
     this._tickTimer = setInterval(() => {
       if (this.isPlaying) {
         this.elapsedTime++;
@@ -44,12 +49,12 @@ class MusicDetector extends EventEmitter {
   }
 
   /**
-   * Stop all polling and timers
+   * Stop tracking media sessions
    */
   stop() {
-    if (this._pollTimer) {
-      clearInterval(this._pollTimer);
-      this._pollTimer = null;
+    if (this._unsubscribe) {
+      this._unsubscribe();
+      this._unsubscribe = null;
     }
     if (this._tickTimer) {
       clearInterval(this._tickTimer);
@@ -57,57 +62,15 @@ class MusicDetector extends EventEmitter {
     }
   }
 
-  /**
-   * Query Windows processes for Spotify, Apple Music, or iTunes window titles
-   * Returns { source, title } or null
-   */
-  _getActiveMusicApp() {
-    try {
-      // Query Spotify, AppleMusic, and iTunes in priority order
-      const cmd = [
-        'powershell', '-NoProfile', '-NoLogo', '-Command',
-        `"Get-Process -Name Spotify, AppleMusic, iTunes -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object -First 1 ProcessName, MainWindowTitle | ConvertTo-Json"`
-      ].join(' ');
-
-      const rawOutput = execSync(cmd, {
-        encoding: 'utf8',
-        windowsHide: true,
-        timeout: 3000
-      }).trim();
-
-      if (!rawOutput) return null;
-
-      const data = JSON.parse(rawOutput);
-      if (!data || !data.MainWindowTitle) return null;
-
-      let source = 'Spotify';
-      const processName = (data.ProcessName || '').toLowerCase();
-
-      if (processName.includes('applemusic')) {
-        source = 'Apple Music';
-      } else if (processName.includes('itunes')) {
-        source = 'iTunes';
-      } else if (processName.includes('spotify')) {
-        source = 'Spotify';
-      }
-
-      return {
-        source,
-        title: data.MainWindowTitle.trim()
-      };
-    } catch (err) {
-      return null;
-    }
-  }
-
-  /**
-   * Main polling tick — detects track changes across all music apps
-   */
-  _poll() {
-    const activeApp = this._getActiveMusicApp();
+  _handleSessions(sessions) {
+    // Find the first active supported music session
+    const playingSession = sessions.find(s => 
+      s.playbackStatus === 'playing' && 
+      this._isSupportedApp(s.sourceAppUserModelId)
+    );
 
     // No supported music app running
-    if (!activeApp) {
+    if (!playingSession) {
       if (this.isPlaying) {
         this.isPlaying = false;
         this.emit('playbackStateChanged', false);
@@ -115,101 +78,69 @@ class MusicDetector extends EventEmitter {
       return;
     }
 
-    const { source, title } = activeApp;
+    const source = this._getSourceName(playingSession.sourceAppUserModelId);
+    let title = playingSession.title || '';
+    let artist = playingSession.artist || '';
 
-    // Filter out app idle titles (when app is open but nothing playing)
-    const idleTitles = [
-      'spotify', 'spotify premium', 'spotify free',
-      'apple music', 'applemusic',
-      'itunes'
-    ];
-
-    if (idleTitles.includes(title.toLowerCase().trim())) {
-      if (this.isPlaying) {
-        this.isPlaying = false;
-        this.emit('playbackStateChanged', false);
-      }
-      return;
+    // Edge case: if SMTC didn't provide an artist but the title is "Artist - Title", try to parse it
+    if (!artist && title.includes(' - ')) {
+      const parts = title.split(' - ');
+      artist = parts[0].trim();
+      title = parts.slice(1).join(' - ').trim();
     }
 
-    // Parse track info based on window title formats
-    const parsed = this._parseTitle(title, source);
-    if (!parsed) return;
+    if (!title) return;
 
-    const { artist, trackTitle } = parsed;
+    const trackChanged = artist !== this.currentArtist || title !== this.currentTitle || source !== this.currentSource;
 
-    // Check if track, artist, or source has changed
-    if (artist !== this.currentArtist || trackTitle !== this.currentTitle || source !== this.currentSource) {
+    if (trackChanged) {
       this.currentArtist = artist;
-      this.currentTitle = trackTitle;
+      this.currentTitle = title;
       this.currentSource = source;
-      this.elapsedTime = 0;
+      
+      // Attempt to sync elapsed time from SMTC timeline if available
+      this.elapsedTime = (playingSession.timeline && playingSession.timeline.positionMs) 
+        ? Math.floor(playingSession.timeline.positionMs / 1000) 
+        : 0;
 
       // Fetch album artwork asynchronously
-      this._fetchArtwork(artist, trackTitle).then((artworkUrl) => {
+      this._fetchArtwork(artist, title).then((artworkUrl) => {
         this.currentArtworkUrl = artworkUrl;
         this.emit('trackChanged', {
-          title: trackTitle,
+          title: title,
           artist: artist,
           source: source,
           artworkUrl: artworkUrl
         });
       });
-
-      if (!this.isPlaying) {
-        this.isPlaying = true;
-        this.emit('playbackStateChanged', true);
-      }
     } else {
-      // Same track running
-      if (!this.isPlaying) {
-        this.isPlaying = true;
-        this.emit('playbackStateChanged', true);
+      // Periodic resync of our internal timer if SMTC reports we are out of sync
+      if (playingSession.timeline && playingSession.timeline.positionMs) {
+        const actualSec = Math.floor(playingSession.timeline.positionMs / 1000);
+        if (Math.abs(this.elapsedTime - actualSec) > 3) {
+          this.elapsedTime = actualSec;
+        }
       }
+    }
+
+    if (!this.isPlaying) {
+      this.isPlaying = true;
+      this.emit('playbackStateChanged', true);
     }
   }
 
-  /**
-   * Parse window title into Artist and Track Title
-   * Handles various separators: " - ", " — ", " – "
-   */
-  _parseTitle(rawTitle, source) {
-    // Normalize dashes (em-dash, en-dash to standard dash)
-    let title = rawTitle.replace(/—|–/g, '-');
+  _isSupportedApp(appId) {
+    if (!appId) return false;
+    const lower = appId.toLowerCase();
+    return lower.includes('spotify') || lower.includes('applemusic') || lower.includes('itunes');
+  }
 
-    // Clean up '- Spotify Free' or '- Spotify Premium' suffix if present
-    title = title.replace(/\s*-\s*spotify\s*(premium|free)?/i, '').trim();
-
-    const parts = title.split(' - ');
-    if (parts.length < 2) {
-      return null;
-    }
-
-    let artist = '';
-    let trackTitle = '';
-
-    if (source === 'Spotify') {
-      // Spotify format: "Artist - Song Title"
-      artist = parts[0].trim();
-      trackTitle = parts.slice(1).join(' - ').trim();
-    } else if (source === 'Apple Music' || source === 'iTunes') {
-      // Apple Music / iTunes format on Windows:
-      // Can be "Song Title - Artist" or "Artist - Song Title"
-      // Check if first part or last part looks like song/artist
-      const first = parts[0].trim();
-      const rest = parts.slice(1).join(' - ').trim();
-
-      // Default to "Song Title - Artist" for Apple Music on Windows
-      trackTitle = first;
-      artist = rest;
-    } else {
-      artist = parts[0].trim();
-      trackTitle = parts.slice(1).join(' - ').trim();
-    }
-
-    if (!artist || !trackTitle) return null;
-
-    return { artist, trackTitle };
+  _getSourceName(appId) {
+    const lower = appId.toLowerCase();
+    if (lower.includes('spotify')) return 'Spotify';
+    if (lower.includes('applemusic')) return 'Apple Music';
+    if (lower.includes('itunes')) return 'iTunes';
+    return 'Unknown';
   }
 
   /**

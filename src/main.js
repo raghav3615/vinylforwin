@@ -25,7 +25,6 @@ const settingsFile = path.join(userDataPath, 'vinyl-settings.json');
 
 const defaultSettings = {
   scale: 100,
-  position: 'bottom-right',
   opacity: 100,
   showTrackInfo: true,
   showAlbumSleeve: true,
@@ -33,7 +32,8 @@ const defaultSettings = {
   launchAtStartup: false,
   pollInterval: 2000,
   setupID: 'classicDeck',
-  wallpaperEnabled: true
+  wallpaperEnabled: true,
+  bounds: null
 };
 
 let settings = { ...defaultSettings };
@@ -124,20 +124,28 @@ function createVinylIcon() {
 // ── Wallpaper Window ──
 function createMainWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
-  const { width, height } = primaryDisplay.workAreaSize;
-  const { x, y } = primaryDisplay.bounds;
+  const winSize = 600;
+
+  let winX = settings.bounds?.x;
+  let winY = settings.bounds?.y;
+
+  if (winX === undefined || winY === undefined) {
+    const { workArea } = primaryDisplay;
+    winX = workArea.x + workArea.width - winSize - 40;
+    winY = workArea.y + workArea.height - winSize - 40;
+  }
 
   mainWindow = new BrowserWindow({
-    x: x,
-    y: y,
-    width: width,
-    height: height,
+    x: winX,
+    y: winY,
+    width: winSize,
+    height: winSize,
     transparent: true,
     frame: false,
     hasShadow: false,
     skipTaskbar: true,
     resizable: false,
-    movable: false,
+    movable: true,
     focusable: false,
     alwaysOnTop: false,
     show: false,
@@ -153,11 +161,18 @@ function createMainWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.showInactive();
-    mainWindow.moveTop();
     if (isClickThrough) {
       mainWindow.setIgnoreMouseEvents(true, { forward: true });
     }
     sendSettingsToRenderer();
+  });
+
+  mainWindow.on('moved', () => {
+    if (mainWindow) {
+      const bounds = mainWindow.getBounds();
+      settings.bounds = { x: bounds.x, y: bounds.y };
+      saveSettings();
+    }
   });
 
   mainWindow.on('closed', () => {
@@ -311,11 +326,17 @@ function startMusicDetection() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('trackUpdate', track);
     }
+    if (settingsWindow && !settingsWindow.isDestroyed()) {
+      settingsWindow.webContents.send('trackUpdate', track);
+    }
   });
 
   detector.on('playbackStateChanged', (isPlaying) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('playbackState', isPlaying);
+    }
+    if (settingsWindow && !settingsWindow.isDestroyed()) {
+      settingsWindow.webContents.send('playbackState', isPlaying);
     }
   });
 
@@ -324,6 +345,12 @@ function startMusicDetection() {
   progressTimer = setInterval(() => {
     if (mainWindow && !mainWindow.isDestroyed() && detector) {
       mainWindow.webContents.send('progressUpdate', {
+        elapsed: detector.elapsedTime,
+        isPlaying: detector.isPlaying
+      });
+    }
+    if (settingsWindow && !settingsWindow.isDestroyed() && detector) {
+      settingsWindow.webContents.send('progressUpdate', {
         elapsed: detector.elapsedTime,
         isPlaying: detector.isPlaying
       });
@@ -340,6 +367,7 @@ app.whenReady().then(() => {
   rebuildTrayMenu();
 
   createMainWindow();
+  createDashboardWindow();
   setupIPC();
   startMusicDetection();
 });

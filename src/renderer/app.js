@@ -143,11 +143,6 @@
         }
       }
 
-      // Apply position
-      if (settings.position) {
-        this._applyPosition(settings.position);
-      }
-
       // Show/hide track info
       if (settings.showTrackInfo !== undefined) {
         if (settings.showTrackInfo) {

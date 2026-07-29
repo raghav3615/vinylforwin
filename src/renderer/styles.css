@@ -45,17 +45,18 @@ html, body {
   width: 100%;
   height: 100%;
   transition: opacity 0.5s ease;
+  -webkit-app-region: drag;
 }
 
 /* ── Main Canvas ── */
 canvas#main-canvas {
   position: absolute;
-  bottom: 40px;
-  right: 40px;
-  width: 650px;
-  height: 420px;
+  top: 0;
+  left: 0;
+  width: 600px;
+  height: 600px;
   display: block;
-  pointer-events: none;
+  -webkit-app-region: drag;
 }
 
 /* ── Track Info Panel (Frosted Glass) ── */
