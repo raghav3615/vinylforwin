@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vinyl Dashboard</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <!-- Header -->
+    <header class="dashboard-header">
+      <div class="header-title">Vinyl</div>
+      <div class="header-status" id="spotify-status-pill">
+        <div class="status-indicator"></div>
+        <span id="spotify-status-text">Spotify not running</span>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <main class="dashboard-main">
+      <!-- Now Playing Bar -->
+      <section class="now-playing-section" id="now-playing-bar" style="display: none;">
+        <img id="np-artwork" src="" alt="Artwork" class="np-artwork">
+        <div class="np-details">
+          <div class="np-title" id="np-title">Track Title</div>
+          <div class="np-artist" id="np-artist">Artist</div>
+          <div class="np-progress-container">
+            <div class="np-progress-bar" id="np-progress-bar"></div>
+            <div class="np-time-labels">
+              <span id="np-time-elapsed">0:00</span>
+              <span id="np-time-total">0:00</span>
+            </div>
+          </div>
+        </div>
+        <div class="np-desktop-toggle">
+          <span class="desktop-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </span>
+          <span>Desktop</span>
+          <label class="toggle">
+            <input type="checkbox" id="wallpaper-toggle">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="now-playing-status" id="now-playing-status">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="7" y1="17" x2="17" y2="7"></line>
+          <polyline points="7 7 17 7 17 17"></polyline>
+        </svg>
+        <span id="status-message">Waiting for music...</span>
+      </section>
+
+      <!-- Setups Grid -->
+      <section class="setups-section">
+        <h2 class="section-title">Choose a setup</h2>
+        <div class="setup-grid" id="setup-grid">
+          <!-- Setup cards injected via JS -->
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="dashboard.js"></script>
+</body>
+</html>

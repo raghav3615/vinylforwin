@@ -1,0 +1,187 @@
+/* ──────────────────────────────────────────────
+   Vinyl for Windows — Desktop Overlay Styles
+   
+   Design system mirroring the Vinyl for Mac
+   aesthetic: warm darks, golden accents, and
+   frosted glass panels.
+   ────────────────────────────────────────────── */
+
+:root {
+  --bg: transparent;
+  --surface: rgba(22, 18, 16, 0.82);
+  --surface-solid: #161210;
+  --text: #E4DDD4;
+  --text-dim: #7A6F63;
+  --text-muted: #504840;
+  --accent: #C9AD8A;
+  --accent-glow: rgba(201, 173, 138, 0.12);
+  --groove: rgba(255, 255, 255, 0.025);
+  --vinyl-black: #1a1a1a;
+  --green: #36D47C;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  overflow: hidden;
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Turntable Container ── */
+.turntable-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.5s ease;
+}
+
+/* ── Main Canvas ── */
+canvas#main-canvas {
+  position: absolute;
+  bottom: 40px;
+  right: 40px;
+  width: 650px;
+  height: 420px;
+  display: block;
+  pointer-events: none;
+}
+
+/* ── Track Info Panel (Frosted Glass) ── */
+.track-info-panel {
+  position: absolute;
+  bottom: 60px;
+  right: 700px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  min-width: 280px;
+  max-width: 360px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 2px 8px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform: translateY(20px);
+  opacity: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.track-info-panel.visible {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+/* ── Album Art Thumbnail ── */
+#track-art {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--surface-solid);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Track Details ── */
+.track-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.track-title {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-artist {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+
+/* ── Progress Bar ── */
+.progress-container {
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 1px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 1px;
+  box-shadow: 0 0 6px var(--accent-glow);
+  transition: width 0.3s linear;
+}
+
+/* ── Time Display ── */
+.time-container {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-family: 'Cascadia Code', 'Consolas', 'SF Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Album Sleeve (DOM element, hidden by default — canvas handles it) ── */
+#album-sleeve {
+  display: none;
+}
+
+/* ── Animations ── */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 4px var(--accent-glow);
+  }
+  50% {
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+}

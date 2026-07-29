@@ -1,0 +1,15 @@
+{
+  "name": "vinyl-for-windows",
+  "version": "1.0.0",
+  "description": "Album art on your desktop — a photorealistic turntable wallpaper for Spotify on Windows",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^36.0.0"
+  }
+}

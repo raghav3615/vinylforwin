@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" 
+        content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;">
+  <title>Vinyl for Windows</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="turntable-container">
+    <!-- Main turntable canvas -->
+    <canvas id="main-canvas"></canvas>
+
+    <!-- Track info frosted glass panel -->
+    <div id="track-info" class="track-info-panel">
+      <img id="track-art" src="" alt="Album Art">
+      <div class="track-details">
+        <div id="track-title" class="track-title">Waiting for music...</div>
+        <div id="track-artist" class="track-artist">Open Spotify or Apple Music and play a track</div>
+        <div class="progress-container">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+        <div class="time-container">
+          <span id="time-elapsed">0:00</span>
+          <span id="time-total">0:00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Album sleeve (rendered on canvas, DOM element hidden) -->
+    <div id="album-sleeve"></div>
+  </div>
+
+  <!-- Initialize global namespace -->
+  <script>window.Vinyl = window.Vinyl || {};</script>
+
+  <!-- Load modules in dependency order -->
+  <script src="artwork-manager.js"></script>
+  <script src="record.js"></script>
+  <script src="tonearm.js"></script>
+  <script src="turntable.js"></script>
+  <script src="track-info.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
