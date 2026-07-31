@@ -116,8 +116,8 @@
       // Plinth + Vinyl: to the right of the sleeve
       // Tonearm: pivot positioned so needle lands ON the disc
 
-      // Album sleeve dimensions — ~35% of canvas height
-      const sleeveSize = Math.round(H * 0.38);
+      // Album sleeve dimensions — 60% of the vinyl record diameter
+      const sleeveSize = Math.round(this.record.radius * 2 * 0.6);
 
       // Plinth dimensions — scaled proportionally
       const plinthW = Math.round(420 * s);

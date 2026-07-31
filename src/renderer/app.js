@@ -21,6 +21,8 @@
     duration: 0,
     lastFrameTime: 0,
     settings: null,
+    setupID: 'classicDeck',
+    currentTrack: null,
 
     init() {
       console.log('[Vinyl] Initializing renderer...');
@@ -129,6 +131,7 @@
 
     _handleTrackUpdate(track) {
       console.log('[Vinyl] Track update:', track.artist, '-', track.title);
+      this.currentTrack = track;
 
       // Load artwork
       if (track.artworkUrl) {
@@ -141,9 +144,11 @@
         this.turntable.setTrack(track);
       }
 
-      // Update track info panel
-      this.trackInfo.update(track);
-      this.trackInfo.show();
+      // Update track info panel (only in classicDeck)
+      if (this.setupID === 'classicDeck') {
+        this.trackInfo.update(track);
+        this.trackInfo.show();
+      }
 
       // Reset elapsed time on new track
       this.elapsed = 0;
@@ -199,7 +204,15 @@
 
       // Apply setupID
       if (settings.setupID) {
+        this.setupID = settings.setupID;
         this.turntable.setSetupID(settings.setupID);
+
+        // Track info panel is only visible in classicDeck
+        if (settings.setupID !== 'classicDeck') {
+          this.trackInfo.hide();
+        } else if (this.currentTrack) {
+          this.trackInfo.show();
+        }
       }
     },
 

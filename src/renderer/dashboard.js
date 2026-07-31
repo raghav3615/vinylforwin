@@ -2,12 +2,9 @@
   'use strict';
 
   const SETUPS = [
-    { id: 'classicDeck', name: 'Classic Deck', available: true },
-    { id: 'floatingVinyl', name: 'Floating Vinyl', available: true },
-    { id: 'albumCanvas', name: 'Album Canvas', available: true },
-    { id: 'listeningRoom', name: 'Listening Room', available: false },
-    { id: 'sideA', name: 'Side A', available: false },
-    { id: 'afterDark', name: 'After Dark', available: false }
+    { id: 'classicDeck', name: 'Classic Deck' },
+    { id: 'floatingVinyl', name: 'Floating Vinyl' },
+    { id: 'albumCanvas', name: 'Album Canvas' }
   ];
 
   let currentSettings = { setupID: 'classicDeck', wallpaperEnabled: true };
@@ -21,11 +18,21 @@
       saveSetting('wallpaperEnabled', e.target.checked);
     });
 
+    const sizeSlider = document.getElementById('size-slider');
+    const sizeValue = document.getElementById('size-value');
+    sizeSlider.addEventListener('input', () => {
+      sizeValue.textContent = sizeSlider.value + '%';
+    });
+    sizeSlider.addEventListener('change', () => {
+      saveSetting('scale', parseInt(sizeSlider.value, 10));
+    });
+
     if (window.electronAPI) {
       window.electronAPI.getSettings().then(settings => {
         if (settings) {
           currentSettings = { ...currentSettings, ...settings };
           document.getElementById('wallpaper-toggle').checked = currentSettings.wallpaperEnabled;
+          syncSizeSlider();
           renderGrid();
         }
       });
@@ -33,6 +40,7 @@
       window.electronAPI.onSettings(settings => {
         currentSettings = { ...currentSettings, ...settings };
         document.getElementById('wallpaper-toggle').checked = currentSettings.wallpaperEnabled;
+        syncSizeSlider();
         renderGrid();
       });
 
@@ -62,18 +70,17 @@
     if (key === 'setupID') renderGrid();
   }
 
+  function syncSizeSlider() {
+    const val = currentSettings.scale || 100;
+    document.getElementById('size-slider').value = val;
+    document.getElementById('size-value').textContent = val + '%';
+  }
+
   function renderGrid() {
     const grid = document.getElementById('setup-grid');
     grid.innerHTML = '';
 
     SETUPS.forEach(setup => {
-      if (!setup.available) {
-        const card = document.createElement('div');
-        card.className = 'setup-card disabled';
-        card.innerHTML = `<span class="coming-soon-text">Coming soon</span>`;
-        grid.appendChild(card);
-        return;
-      }
 
       const isSelected = currentSettings.setupID === setup.id;
       const card = document.createElement('div');

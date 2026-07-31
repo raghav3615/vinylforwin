@@ -270,29 +270,10 @@ input:checked + .toggle-slider:before {
   transform: rotate(-45deg) translateY(-1px);
 }
 
-/* Coming Soon Card */
-.setup-card.disabled {
-  background: rgba(107, 107, 107, 0.23);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  height: 234px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: default;
-}
-.setup-card.disabled:hover { transform: none; box-shadow: none; }
-.coming-soon-text {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
-}
-
 /* Preview Gradients based on type */
 .preview-classicDeck { background: linear-gradient(to bottom, #805638, #211917); }
 .preview-albumCanvas { background: linear-gradient(135deg, #4A2413, #2B130A); }
 .preview-floatingVinyl { background: linear-gradient(135deg, #35567A, #141A29); }
-.preview-listeningRoom { background: linear-gradient(to bottom, #8A4033, #211414); }
-.preview-sideA { background: linear-gradient(135deg, #91804F, #2E291C); }
-.preview-afterDark { background: linear-gradient(135deg, #40216B, #0A0814); }
 
 .preview-graphic {
   width: 100px;
@@ -300,4 +281,51 @@ input:checked + .toggle-slider:before {
   border-radius: 50%;
   background: radial-gradient(circle, #333 10%, #111 90%);
   border: 2px solid rgba(255,255,255,0.1);
+}
+
+/* Size Control */
+.size-section {
+  margin-top: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.size-control {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--glass-bg);
+  padding: 18px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--card-border);
+}
+.size-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+  outline: none;
+}
+.size-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  transition: transform 0.15s ease;
+}
+.size-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+.size-value {
+  font-size: 14px;
+  color: var(--text-secondary);
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

@@ -235,21 +235,21 @@ function toggleClickThrough() {
 function rebuildTrayMenu() {
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: isVisible ? '🎵  Hide Vinyl' : '🎵  Show Vinyl',
+      label: isVisible ? 'Hide Vinyl' : 'Show Vinyl',
       click: toggleVisibility
     },
     {
-      label: isClickThrough ? '🖱️  Disable Click-through' : '🖱️  Enable Click-through',
+      label: isClickThrough ? 'Disable Click-through' : 'Enable Click-through',
       click: toggleClickThrough
     },
     { type: 'separator' },
     {
-      label: '⚙️  Dashboard...',
+      label: 'Dashboard...',
       click: createDashboardWindow
     },
     { type: 'separator' },
     {
-      label: '🔄  Run at Startup',
+      label: 'Run at Startup',
       type: 'checkbox',
       checked: settings.launchAtStartup,
       click: (menuItem) => {
@@ -259,7 +259,7 @@ function rebuildTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: '❌  Quit Vinyl',
+      label: 'Quit Vinyl',
       click: () => app.quit()
     }
   ]);
