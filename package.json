@@ -5,14 +5,43 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "build": "electron-builder --win"
   },
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^43.2.0"
+    "electron": "^43.2.0",
+    "electron-builder": "^25.1.8"
   },
   "dependencies": {
     "windows-media-sessions": "^1.0.3"
+  },
+  "build": {
+    "appId": "com.vinyl.forwindows",
+    "productName": "Vinyl",
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": null
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "shortcutName": "Vinyl"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/windows-media-sessions/bin/**/*"
+    ],
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    }
   }
 }

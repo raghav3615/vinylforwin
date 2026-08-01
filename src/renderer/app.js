@@ -98,6 +98,16 @@
         window.electronAPI.getSettings().then((settings) => {
           if (settings) this._handleSettingsUpdate(settings);
         });
+
+        // Load initial track state if music is already running
+        if (window.electronAPI.getCurrentTrack) {
+          window.electronAPI.getCurrentTrack().then((data) => {
+            if (data) {
+              if (data.track) this._handleTrackUpdate(data.track);
+              if (data.isPlaying !== undefined) this._handlePlaybackState(data.isPlaying);
+            }
+          });
+        }
       } else {
         // ── Browser development mode — mock data ──
         console.log('[Vinyl] No electronAPI found, running in browser dev mode');

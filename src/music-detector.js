@@ -2,13 +2,10 @@
  * Vinyl for Windows — Unified Music Detector
  * 
  * Multi-source playback detector supporting:
- * - Spotify (Spotify.exe)
- * - Apple Music (AppleMusic.exe)
- * - iTunes (iTunes.exe)
- * 
- * Uses 'windows-media-sessions' to tap directly into the Windows 11 
- * System Media Transport Controls (SMTC), which reliably detects modern Apple Music 
- * and Spotify apps without relying on window titles.
+ * - Spotify (Spotify.exe & Spotify Web)
+ * - Apple Music (Apple Music WinRT & iTunes)
+ * - YouTube Music, Web Browsers (Chrome, Edge, Brave, Firefox)
+ * - Any Windows Media session via SMTC
  */
 
 const { EventEmitter } = require('events');
@@ -20,7 +17,7 @@ class MusicDetector extends EventEmitter {
     super();
     this.currentTitle = null;
     this.currentArtist = null;
-    this.currentSource = null; // 'Spotify', 'Apple Music', or 'iTunes'
+    this.currentSource = null;
     this.currentArtworkUrl = null;
     this.isPlaying = false;
     this.elapsedTime = 0;
@@ -29,9 +26,16 @@ class MusicDetector extends EventEmitter {
     this._tickTimer = null;
   }
 
-  /**
-   * Start tracking media sessions
-   */
+  getCurrentTrack() {
+    if (!this.currentTitle) return null;
+    return {
+      title: this.currentTitle,
+      artist: this.currentArtist,
+      source: this.currentSource,
+      artworkUrl: this.currentArtworkUrl
+    };
+  }
+
   start(pollIntervalMs = 2000) {
     this.stop(); // Clear any existing subscriptions
 
@@ -40,7 +44,6 @@ class MusicDetector extends EventEmitter {
       this._handleSessions(sessions);
     });
 
-    // We still maintain our own tick timer to easily broadcast progress every second
     this._tickTimer = setInterval(() => {
       if (this.isPlaying) {
         this.elapsedTime++;
@@ -48,9 +51,6 @@ class MusicDetector extends EventEmitter {
     }, 1000);
   }
 
-  /**
-   * Stop tracking media sessions
-   */
   stop() {
     if (this._unsubscribe) {
       this._unsubscribe();
@@ -62,15 +62,20 @@ class MusicDetector extends EventEmitter {
     }
   }
 
-  _handleSessions(sessions) {
-    // Find the first active supported music session
-    const playingSession = sessions.find(s => 
-      s.playbackStatus === 'playing' && 
-      this._isSupportedApp(s.sourceAppUserModelId)
-    );
+  _isPlayingStatus(status) {
+    if (!status) return false;
+    if (typeof status === 'string') {
+      const lower = status.toLowerCase();
+      return lower === 'playing' || lower === 'buffering';
+    }
+    if (typeof status === 'number') {
+      return status === 4 || status === 3;
+    }
+    return Boolean(status);
+  }
 
-    // No supported music app running
-    if (!playingSession) {
+  _handleSessions(sessions) {
+    if (!sessions || !Array.isArray(sessions) || sessions.length === 0) {
       if (this.isPlaying) {
         this.isPlaying = false;
         this.emit('playbackStateChanged', false);
@@ -78,9 +83,23 @@ class MusicDetector extends EventEmitter {
       return;
     }
 
-    const source = this._getSourceName(playingSession.sourceAppUserModelId);
-    let title = playingSession.title || '';
-    let artist = playingSession.artist || '';
+    // Find the first active playing session with a title, or fall back to any session with a title
+    const playingSession = sessions.find(s => 
+      this._isPlayingStatus(s.playbackStatus) && s.title && s.title.trim().length > 0
+    ) || sessions.find(s => s.title && s.title.trim().length > 0);
+
+    if (!playingSession || !playingSession.title) {
+      if (this.isPlaying) {
+        this.isPlaying = false;
+        this.emit('playbackStateChanged', false);
+      }
+      return;
+    }
+
+    const isCurrentlyPlaying = this._isPlayingStatus(playingSession.playbackStatus);
+    const source = this._getSourceName(playingSession.sourceAppUserModelId, playingSession.sourceAppDisplayName);
+    let title = (playingSession.title || '').trim();
+    let artist = (playingSession.artist || '').trim();
 
     // Edge case: if SMTC didn't provide an artist but the title is "Artist - Title", try to parse it
     if (!artist && title.includes(' - ')) {
@@ -97,25 +116,38 @@ class MusicDetector extends EventEmitter {
       this.currentArtist = artist;
       this.currentTitle = title;
       this.currentSource = source;
-      
-      // Attempt to sync elapsed time from SMTC timeline if available
-      this.elapsedTime = (playingSession.timeline && playingSession.timeline.positionMs) 
-        ? Math.floor(playingSession.timeline.positionMs / 1000) 
-        : 0;
+      this.currentArtworkUrl = null;
 
-      // Fetch album artwork asynchronously
+      // Attempt to sync elapsed time from SMTC timeline if available
+      if (playingSession.timeline && typeof playingSession.timeline.positionMs === 'number') {
+        this.elapsedTime = Math.floor(playingSession.timeline.positionMs / 1000);
+      } else {
+        this.elapsedTime = 0;
+      }
+
+      // 1. Emit track update IMMEDIATELY so title & artist update on renderer right away
+      this.emit('trackChanged', {
+        title: title,
+        artist: artist,
+        source: source,
+        artworkUrl: null
+      });
+
+      // 2. Fetch album artwork asynchronously and re-emit when ready
       this._fetchArtwork(artist, title).then((artworkUrl) => {
-        this.currentArtworkUrl = artworkUrl;
-        this.emit('trackChanged', {
-          title: title,
-          artist: artist,
-          source: source,
-          artworkUrl: artworkUrl
-        });
+        if (this.currentTitle === title && this.currentArtist === artist) {
+          this.currentArtworkUrl = artworkUrl;
+          this.emit('trackChanged', {
+            title: title,
+            artist: artist,
+            source: source,
+            artworkUrl: artworkUrl
+          });
+        }
       });
     } else {
-      // Periodic resync of our internal timer if SMTC reports we are out of sync
-      if (playingSession.timeline && playingSession.timeline.positionMs) {
+      // Periodic resync of our internal timer if SMTC reports position
+      if (playingSession.timeline && typeof playingSession.timeline.positionMs === 'number') {
         const actualSec = Math.floor(playingSession.timeline.positionMs / 1000);
         if (Math.abs(this.elapsedTime - actualSec) > 3) {
           this.elapsedTime = actualSec;
@@ -123,24 +155,31 @@ class MusicDetector extends EventEmitter {
       }
     }
 
-    if (!this.isPlaying) {
-      this.isPlaying = true;
-      this.emit('playbackStateChanged', true);
+    if (this.isPlaying !== isCurrentlyPlaying) {
+      this.isPlaying = isCurrentlyPlaying;
+      this.emit('playbackStateChanged', isCurrentlyPlaying);
     }
   }
 
-  _isSupportedApp(appId) {
-    if (!appId) return false;
-    const lower = appId.toLowerCase();
-    return lower.includes('spotify') || lower.includes('applemusic') || lower.includes('itunes');
+  _getSourceName(appId, displayName) {
+    const combined = ((appId || '') + ' ' + (displayName || '')).toLowerCase();
+    if (combined.includes('spotify')) return 'Spotify';
+    if (combined.includes('apple') || combined.includes('itunes')) return 'Apple Music';
+    if (combined.includes('youtube') || combined.includes('ytmusic')) return 'YouTube Music';
+    if (combined.includes('tidal')) return 'Tidal';
+    if (combined.includes('amazon')) return 'Amazon Music';
+    if (combined.includes('chrome') || combined.includes('edge') || combined.includes('brave') || combined.includes('firefox')) return 'Browser';
+    return displayName || 'Music Player';
   }
 
-  _getSourceName(appId) {
-    const lower = appId.toLowerCase();
-    if (lower.includes('spotify')) return 'Spotify';
-    if (lower.includes('applemusic')) return 'Apple Music';
-    if (lower.includes('itunes')) return 'iTunes';
-    return 'Unknown';
+  _cleanTerm(str) {
+    if (!str) return '';
+    return str
+      .split('—')[0]
+      .split('-')[0]
+      .replace(/\(feat\..*?\)/gi, '')
+      .replace(/\[.*?\]/g, '')
+      .trim();
   }
 
   /**
@@ -148,8 +187,9 @@ class MusicDetector extends EventEmitter {
    */
   _fetchArtwork(artist, track) {
     return new Promise((resolve) => {
-      // Try searching "Artist Track"
-      const query = encodeURIComponent(`${artist} ${track}`);
+      const cleanArt = this._cleanTerm(artist);
+      const cleanTrk = this._cleanTerm(track);
+      const query = encodeURIComponent(`${cleanArt} ${cleanTrk}`);
       const url = `https://itunes.apple.com/search?term=${query}&media=music&limit=1`;
 
       const req = https.get(url, { timeout: 5000 }, (res) => {
@@ -163,8 +203,7 @@ class MusicDetector extends EventEmitter {
                 .replace('100x100bb', '600x600bb');
               resolve(artworkUrl);
             } else {
-              // Fallback search with reversed terms in case format was Track - Artist
-              this._fetchArtworkFallback(track, artist).then(resolve);
+              this._fetchArtworkFallback(cleanTrk, cleanArt).then(resolve);
             }
           } catch (e) {
             resolve(null);

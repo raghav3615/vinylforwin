@@ -8,6 +8,22 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, screen, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+
+// ── Ensure native backend executable path is resolved correctly when packaged in ASAR ──
+const backendExecutablePath = path.join(
+  __dirname,
+  '..',
+  'node_modules',
+  'windows-media-sessions',
+  'bin',
+  'win-x64',
+  'windows-media-sessions-backend.exe'
+).replace('app.asar', 'app.asar.unpacked');
+
+if (fs.existsSync(backendExecutablePath)) {
+  process.env.WINDOWS_MEDIA_SESSIONS_BACKEND = backendExecutablePath;
+}
+
 const MusicDetector = require('./music-detector');
 
 // ── App State ──
@@ -29,7 +45,7 @@ const defaultSettings = {
   showTrackInfo: true,
   showAlbumSleeve: true,
   clickThrough: false,
-  launchAtStartup: false,
+  launchAtStartup: true,
   pollInterval: 2000,
   setupID: 'classicDeck',
   wallpaperEnabled: true,
@@ -48,6 +64,15 @@ function loadSettings() {
     console.error('[Vinyl] Failed to load settings:', err.message);
   }
   isClickThrough = settings.clickThrough;
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: settings.launchAtStartup,
+      path: process.execPath,
+      args: []
+    });
+  } catch (err) {
+    console.error('[Vinyl] Failed to set login item settings:', err.message);
+  }
 }
 
 function saveSettings() {
@@ -165,6 +190,13 @@ function createMainWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.showInactive();
     sendSettingsToRenderer();
+    if (detector) {
+      const track = detector.getCurrentTrack();
+      if (track) {
+        mainWindow.webContents.send('trackUpdate', track);
+      }
+      mainWindow.webContents.send('playbackState', detector.isPlaying);
+    }
   });
 
   mainWindow.on('moved', () => {
@@ -269,6 +301,10 @@ function rebuildTrayMenu() {
 // ── IPC Handlers ──
 function setupIPC() {
   ipcMain.handle('getSettings', () => settings);
+  ipcMain.handle('getCurrentTrack', () => ({
+    track: detector ? detector.getCurrentTrack() : null,
+    isPlaying: detector ? detector.isPlaying : false
+  }));
 
   ipcMain.on('saveSettings', (_event, newSettings) => {
     settings = { ...settings, ...newSettings };
@@ -325,6 +361,11 @@ function startMusicDetection() {
   detector.on('trackChanged', (track) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('trackUpdate', track);
+      if (settings.wallpaperEnabled && !isVisible) {
+        isVisible = true;
+        mainWindow.showInactive();
+        rebuildTrayMenu();
+      }
     }
     if (settingsWindow && !settingsWindow.isDestroyed()) {
       settingsWindow.webContents.send('trackUpdate', track);
@@ -334,6 +375,11 @@ function startMusicDetection() {
   detector.on('playbackStateChanged', (isPlaying) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('playbackState', isPlaying);
+      if (isPlaying && settings.wallpaperEnabled && !isVisible) {
+        isVisible = true;
+        mainWindow.showInactive();
+        rebuildTrayMenu();
+      }
     }
     if (settingsWindow && !settingsWindow.isDestroyed()) {
       settingsWindow.webContents.send('playbackState', isPlaying);

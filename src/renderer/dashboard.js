@@ -59,6 +59,16 @@
           updateProgress(data.elapsed, 240); // Estimate 4 mins
         }
       });
+
+      if (window.electronAPI.getCurrentTrack) {
+        window.electronAPI.getCurrentTrack().then(data => {
+          if (data) {
+            if (data.track) trackInfo = data.track;
+            if (data.isPlaying !== undefined) isPlaying = data.isPlaying;
+            updateUI();
+          }
+        });
+      }
     }
   }
 
@@ -101,8 +111,8 @@
   }
 
   function updateUI() {
-    const statusPill = document.getElementById('spotify-status-pill');
-    const statusText = document.getElementById('spotify-status-text');
+    const statusPill = document.getElementById('music-status-pill') || document.getElementById('spotify-status-pill');
+    const statusText = document.getElementById('music-status-text') || document.getElementById('spotify-status-text');
     const npBar = document.getElementById('now-playing-bar');
     const npStatus = document.getElementById('now-playing-status');
 
@@ -124,7 +134,7 @@
       }
     } else {
       statusPill.classList.remove('active');
-      statusText.textContent = 'Spotify not running';
+      statusText.textContent = 'No music running';
       npBar.style.display = 'none';
       npStatus.style.display = 'flex';
       document.getElementById('status-message').textContent = 'Waiting for music...';

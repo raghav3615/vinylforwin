@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // Request current settings
   getSettings: () => ipcRenderer.invoke('getSettings'),
+  // Request currently playing track & playback state
+  getCurrentTrack: () => ipcRenderer.invoke('getCurrentTrack'),
   // Save settings
   saveSettings: (settings) => ipcRenderer.send('saveSettings', settings),
   // Open URL in default browser
