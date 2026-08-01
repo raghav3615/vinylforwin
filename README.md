@@ -1,6 +1,6 @@
 # Vinyl for Windows
 
-Vinyl puts your live music album art on your Windows desktop as a photorealistic turntable wallpaper.
+Vinyl puts your live music album art on your Windows desktop as a photorealistic turntable widget.
 
 A live turntable scene with a spinning vinyl record, articulating tonearm, and high-resolution album artwork — rendered in real-time behind your desktop icons.
 
@@ -20,7 +20,7 @@ A live turntable scene with a spinning vinyl record, articulating tonearm, and h
   - Fine-tune your desktop vinyl scale from **50% to 100%** using the built-in slider in the dashboard.
 
 - **Automated Laptop Startup**:
-  - Option to automatically launch Vinyl when Windows boots up so your desktop wallpaper is always ready.
+  - Option to automatically launch Vinyl when Windows boots up so your desktop widget is always ready.
 
 - **Instant Track & Playback Sync**:
   - Real-time track updates, progress tracking, and instant playback detection as soon as a song is played.
@@ -63,8 +63,8 @@ src/
 ├── preload.js           # Secure contextBridge IPC exposure
 ├── music-detector.js    # SMTC media session listener & iTunes artwork fetcher
 └── renderer/
-    ├── index.html       # Wallpaper canvas shell
-    ├── styles.css       # Wallpaper overlay & track panel styling
+    ├── index.html       # widget canvas shell
+    ├── styles.css       # widget overlay & track panel styling
     ├── app.js           # Render loop entry point & IPC listeners
     ├── turntable.js     # Turntable scene compositor (Classic Deck, Floating, Canvas)
     ├── record.js        # Canvas vinyl disc renderer with spinning animation & grooves
