@@ -101,8 +101,20 @@ app.on('second-instance', () => {
   }
 });
 
+// ── App Icon Paths ──
+const appIconPath = path.join(__dirname, 'assets', 'icon.png');
+const appIcoPath = path.join(__dirname, 'assets', 'icon.ico');
+const trayIconPath = path.join(__dirname, 'assets', 'tray-icon.png');
+
 // ── Tray Icon ──
 function createVinylIcon() {
+  if (fs.existsSync(trayIconPath)) {
+    return nativeImage.createFromPath(trayIconPath);
+  }
+  if (fs.existsSync(appIconPath)) {
+    return nativeImage.createFromPath(appIconPath).resize({ width: 32, height: 32 });
+  }
+
   const size = 32;
   const buffer = Buffer.alloc(size * size * 4, 0);
   const cx = size / 2;
@@ -177,6 +189,7 @@ function createMainWindow() {
     focusable: true,
     alwaysOnTop: false,
     show: false,
+    icon: appIconPath,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -227,6 +240,7 @@ function createDashboardWindow() {
     maximizable: true,
     skipTaskbar: false,
     title: 'Vinyl',
+    icon: appIconPath,
     backgroundColor: '#1E1E21',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
